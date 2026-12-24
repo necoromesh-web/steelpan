@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>スティールパン</title>
+<style>
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+  body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+
+  :root{
+    --bg1:#bfe6e2; --bg2:#7fc4bd; --bg3:#3d8f92;
+    --ink:#123a3d; --sub:#2c5a5e;
+    --panel:rgba(255,255,255,.72); --panel-line:rgba(18,58,61,.16);
+    --accent:#e4572e; --accent-ink:#fff7ef;
+    --chip:rgba(255,255,255,.8);
+    --shadow:rgba(10,50,54,.35);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg1:#0b2e3a; --bg2:#0a2531; --bg3:#06161f;
+      --ink:#e8f4f2; --sub:#a9c8c4;
+      --panel:rgba(13,44,54,.78); --panel-line:rgba(190,230,224,.18);
+      --accent:#ff7a45; --accent-ink:#fff7ef;
+      --chip:rgba(20,58,68,.85);
+      --shadow:rgba(0,0,0,.55);
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:"Zen Maru Gothic","Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(120% 70% at 50% -10%, var(--bg1) 0%, transparent 60%),
+      linear-gradient(180deg, var(--bg2) 0%, var(--bg3) 100%);
+    min-height:100dvh;
+    overflow-x:hidden;
+  }
+  /* palm silhouettes */
+  .palm{position:fixed;top:-30px;width:300px;height:300px;pointer-events:none;opacity:.16;z-index:0}
+  .palm.left{left:-90px;transform:scaleX(-1) rotate(8deg)}
+  .palm.right{right:-90px;transform:rotate(8deg)}
+  .palm path{fill:#06303a}
+  @media (prefers-color-scheme: dark){ .palm{opacity:.35} .palm path{fill:#02141b} }
+
+  main{
+    position:relative;z-index:1;
+    max-width:1060px;margin:0 auto;
+    padding:14px 14px 26px;
+    display:grid;grid-template-columns:1fr;gap:14px;align-items:center;
+  }
+  @media (min-width:860px){
+    main{grid-template-columns:minmax(0,620px) 300px;justify-content:center;padding-top:26px}
+  }
+  .stage{display:flex;flex-direction:column;align-items:center;gap:10px;min-width:0}
+  .pan-wrap{
+    width:min(94vw,600px);
+    filter:drop-shadow(0 22px 28px var(--shadow));
+  }
+  @media (min-width:860px){ .pan-wrap{width:min(58vw,620px)} }
+  svg.pan{display:block;width:100%;height:auto;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  .note{cursor:pointer;outline:none}
+  .note .dent{transition:filter .12s ease}
+  .note:focus-visible .dent{stroke:#e4572e;stroke-width:3}
+  .note text{pointer-events:none;font-family:inherit;font-weight:900;fill:#2b3438}
+  .note .oct{font-weight:700;fill:#5a666c}
+  .note.hit .dent{filter:brightness(1.35) saturate(1.6)}
+  .ripple{fill:none;stroke:#ffb03a;stroke-width:3;pointer-events:none}
+  .hint{margin:0;text-align:center;color:var(--sub);font-weight:700;font-size:.92rem;line-height:1.5}
+  .hint b{color:var(--ink)}
+
+  .panel{
+    background:var(--panel);border:1px solid var(--panel-line);border-radius:20px;
+    padding:16px 16px 14px;backdrop-filter:blur(8px);
+    display:flex;flex-direction:column;gap:13px;
+  }
+  .now{display:flex;align-items:baseline;gap:10px;min-height:44px}
+  .now .label{font-size:.8rem;font-weight:900;letter-spacing:.08em;color:var(--sub)}
+  .now .note-name{font-size:2rem;font-weight:900;line-height:1}
+  .now .solfege{font-size:1.05rem;font-weight:700;color:var(--sub)}
+  .now .freq{margin-left:auto;font-size:.85rem;font-weight:700;color:var(--sub);font-variant-numeric:tabular-nums}
+  .row{display:flex;gap:9px;flex-wrap:wrap}
+  button{
+    font:inherit;font-weight:900;cursor:pointer;border-radius:999px;
+    border:1px solid var(--panel-line);background:var(--chip);color:var(--ink);
+    padding:9px 16px;font-size:.95rem;min-height:42px;
+  }
+  button:active{transform:translateY(1px)}
+  button.primary{background:var(--accent);border-color:transparent;color:var(--accent-ink);flex:1}
+  button[aria-pressed="true"]{background:var(--ink);color:var(--bg1);border-color:transparent}
+  @media (prefers-color-scheme: dark){ button[aria-pressed="true"]{background:#e8f4f2;color:#0b2e3a} }
+  .vol{display:flex;align-items:center;gap:10px;font-weight:900;font-size:.88rem;color:var(--sub)}
+  .vol input[type="range"]{flex:1;accent-color:var(--accent);height:36px}
+  .about{margin:0;font-size:.9rem;line-height:1.75;color:var(--sub);font-weight:500}
+  .about b{color:var(--ink)}
+  .legend{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none;font-size:.88rem;font-weight:700;color:var(--sub)}
+  .legend li{display:flex;align-items:center;gap:9px}
+  .swatch{width:20px;height:14px;border-radius:50%;border:1px solid rgba(30,40,45,.45);flex:none}
+  .sw-outer{background:radial-gradient(circle at 35% 30%,#f4f7f8,#aeb9be 70%)}
+  .sw-mid{background:radial-gradient(circle at 35% 30%,#eef4f6,#93a7b4 70%)}
+  .sw-inner{background:radial-gradient(circle at 35% 30%,#fdf3d8,#d9b96a 75%)}
+</style>
+</head>
+<body>
+
+<svg class="palm left" viewBox="0 0 200 200" aria-hidden="true"><path d="M100 200 C96 140 96 90 104 40 L112 42 C106 92 106 142 110 200 Z M104 44 C70 10 34 2 4 16 C40 22 72 34 100 56 Z M106 42 C96 6 74 -14 44 -20 C74 -4 94 18 102 50 Z M108 42 C122 4 148 -16 180 -18 C150 -2 128 20 114 52 Z M110 46 C142 16 176 8 200 20 C168 26 138 40 114 58 Z"/></svg>
+<svg class="palm right" viewBox="0 0 200 200" aria-hidden="true"><path d="M100 200 C96 140 96 90 104 40 L112 42 C106 92 106 142 110 200 Z M104 44 C70 10 34 2 4 16 C40 22 72 34 100 56 Z M106 42 C96 6 74 -14 44 -20 C74 -4 94 18 102 50 Z M108 42 C122 4 148 -16 180 -18 C150 -2 128 20 114 52 Z M110 46 C142 16 176 8 200 20 C168 26 138 40 114 58 Z"/></svg>
+
+<main>
+  <section class="stage" aria-label="スティールパン">
+    <div class="pan-wrap">
+      <svg class="pan" id="pan" viewBox="0 0 600 600" role="group" aria-label="テナーパン風スティールパン。音の面をタップして演奏できます">
+        <defs>
+          <radialGradient id="bowl" cx="38%" cy="32%" r="80%">
+            <stop offset="0%" stop-color="#f7fafb"/>
+            <stop offset="35%" stop-color="#d7dee1"/>
+            <stop offset="68%" stop-color="#a9b4b9"/>
+            <stop offset="88%" stop-color="#7e8b91"/>
+            <stop offset="100%" stop-color="#5d6a70"/>
+          </radialGradient>
+          <radialGradient id="dentOuter" cx="38%" cy="30%" r="85%">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="45%" stop-color="#dde5e8"/>
+            <stop offset="82%" stop-color="#a7b3b9"/>
+            <stop offset="100%" stop-color="#87949b"/>
+          </radialGradient>
+          <radialGradient id="dentMid" cx="38%" cy="30%" r="85%">
+            <stop offset="0%" stop-color="#f4f9fb"/>
+            <stop offset="45%" stop-color="#cfdde6"/>
+            <stop offset="82%" stop-color="#93a7b4"/>
+            <stop offset="100%" stop-color="#74899a"/>
+          </radialGradient>
+          <radialGradient id="dentInner" cx="38%" cy="30%" r="85%">
+            <stop offset="0%" stop-color="#fff8e2"/>
+            <stop offset="45%" stop-color="#f0dfae"/>
+            <stop offset="82%" stop-color="#d3b264"/>
+            <stop offset="100%" stop-color="#b08f3e"/>
+          </radialGradient>
+          <radialGradient id="rimGrad" cx="38%" cy="30%" r="85%">
+            <stop offset="0%" stop-color="#e8edef"/>
+            <stop offset="70%" stop-color="#8b979d"/>
+            <stop offset="100%" stop-color="#525f65"/>
+          </radialGradient>
+        </defs>
+        <!-- skirt / rim -->
+        <circle cx="300" cy="306" r="294" fill="#3c474d"/>
+        <circle cx="300" cy="300" r="294" fill="url(#rimGrad)"/>
+        <circle cx="300" cy="300" r="282" fill="none" stroke="#46535a" stroke-width="3"/>
+        <!-- concave bowl -->
+        <circle cx="300" cy="300" r="278" fill="url(#bowl)"/>
+        <circle cx="300" cy="300" r="196" fill="none" stroke="rgba(70,85,92,.35)" stroke-width="2"/>
+        <circle cx="300" cy="300" r="112" fill="none" stroke="rgba(70,85,92,.35)" stroke-width="2"/>
+        <g id="notes"></g>
+        <g id="ripples"></g>
+        <!-- centre dome -->
+        <circle cx="300" cy="300" r="30" fill="url(#dentOuter)" stroke="rgba(60,72,78,.55)" stroke-width="1.5"/>
+        <text x="300" y="295" text-anchor="middle" font-size="11" font-weight="900" fill="#46535a" letter-spacing="1">STEEL</text>
+        <text x="300" y="310" text-anchor="middle" font-size="11" font-weight="900" fill="#46535a" letter-spacing="2">PAN</text>
+        <!-- sheen -->
+        <ellipse cx="205" cy="150" rx="190" ry="95" fill="rgba(255,255,255,.20)" transform="rotate(-28 205 150)" pointer-events="none"/>
+      </svg>
+    </div>
+    <p class="hint"><b>音の面をタップ</b>して叩くにゃ🐾　指を滑らせるとグリッサンド、同時押しもできるにゃ</p>
+  </section>
+
+  <aside class="panel">
+    <div class="now" aria-live="polite">
+      <span class="label">いまの音</span>
+      <span class="note-name" id="nowName">—</span>
+      <span class="solfege" id="nowSol"></span>
+      <span class="freq" id="nowFreq"></span>
+    </div>
+
+    <div class="row">
+      <button type="button" class="primary" id="demoBtn">▶ デモ演奏「島の風」</button>
+    </div>
+    <div class="row">
+      <button type="button" id="labelBtn" aria-pressed="true">音名を表示</button>
+      <button type="button" id="echoBtn" aria-pressed="true">残響</button>
+    </div>
+    <label class="vol">音量
+      <input type="range" id="vol" min="0" max="100" value="80" aria-label="音量">
+    </label>
+
+    <ul class="legend">
+      <li><span class="swatch sw-outer"></span>外側の輪：低音（C4〜B4）</li>
+      <li><span class="swatch sw-mid"></span>真ん中の輪：中音（C5〜B5）</li>
+      <li><span class="swatch sw-inner"></span>中心まわり：高音（C6〜F♯6）</li>
+    </ul>
+
+    <p class="about">
+      本物の<b>テナーパン（リードパン）風</b>の配置だにゃ🐾
+      音は<b>五度圏</b>の順に輪へ並び、隣り合う音は完全五度。
+      同じ音名は中心へ向かって一列に並ぶから、オクターブはまっすぐ内側だにゃ。
+      低い音ほど面が大きく、高い音ほど中心で小さくなるのも本物と同じだにゃ。
+    </p>
+  </aside>
+</main>
+
+<script>
+(function(){
+  "use strict";
+  var SVGNS = "http://www.w3.org/2000/svg";
+  var CX = 300, CY = 300;
+
+  // Circle of fifths, clockwise from the top: C G D A E B F# C# Ab Eb Bb F
+  var FIFTHS = [
+    {name:"C",  semi:0,  sol:"ド"},
+    {name:"G",  semi:7,  sol:"ソ"},
+    {name:"D",  semi:2,  sol:"レ"},
+    {name:"A",  semi:9,  sol:"ラ"},
+    {name:"E",  semi:4,  sol:"ミ"},
+    {name:"B",  semi:11, sol:"シ"},
+    {name:"F♯", semi:6,  sol:"ファ♯"},
+    {name:"C♯", semi:1,  sol:"ド♯"},
+    {name:"A♭", semi:8,  sol:"ラ♭"},
+    {name:"E♭", semi:3,  sol:"ミ♭"},
+    {name:"B♭", semi:10, sol:"シ♭"},
+    {name:"F",  semi:5,  sol:"ファ"}
+  ];
+
+  // Rings: outer C4-B4, middle C5-B5, inner highest notes C6-F#6
+  // placed at their pitch-class angle so octaves line up radially.
+  var RINGS = [
+    {octave:4, radius:232, rx:50, ry:43, grad:"dentOuter", font:19, only:null},
+    {octave:5, radius:150, rx:35, ry:37, grad:"dentMid",   font:16, only:null},
+    {octave:6, radius:72,  rx:19, ry:33, grad:"dentInner", font:12.5,
+     only:["C","D","E","F♯","C♯","E♭","F"]}
+  ];
+
+  var notesG = document.getElementById("notes");
+  var ripplesG = document.getElementById("ripples");
+  var byKey = {};   // "E5" -> {el, freq, label, sol, x, y}
+  var labelEls = [];
+
+  function freqOf(semi, octave){
+    var midi = 12 * (octave + 1) + semi; // C4 = 60
+    return 440 * Math.pow(2, (midi - 69) / 12);
+  }
+
+  RINGS.forEach(function(ring){
+    FIFTHS.forEach(function(pc, i){
+      if (ring.only && ring.only.indexOf(pc.name) === -1) return;
+      var ang = (i * 30 - 90) * Math.PI / 180; // C at top, clockwise
+      var x = CX + ring.radius * Math.cos(ang);
+      var y = CY + ring.radius * Math.sin(ang);
+      var deg = i * 30;
+      var label = pc.name + ring.octave;
+      var freq = freqOf(pc.semi, ring.octave);
+
+      var g = document.createElementNS(SVGNS, "g");
+      g.setAttribute("class", "note");
+      g.setAttribute("role", "button");
+      g.setAttribute("tabindex", "0");
+      g.setAttribute("aria-label", label + " " + pc.sol);
+
+      var ell = document.createElementNS(SVGNS, "ellipse");
+      ell.setAttribute("class", "dent");
+      ell.setAttribute("cx", x); ell.setAttribute("cy", y);
+      ell.setAttribute("rx", ring.rx); ell.setAttribute("ry", ring.ry);
+      ell.setAttribute("transform", "rotate(" + deg + " " + x + " " + y + ")");
+      ell.setAttribute("fill", "url(#" + ring.grad + ")");
+      ell.setAttribute("stroke", "rgba(52,64,70,.6)");
+      ell.setAttribute("stroke-width", "1.6");
+      g.appendChild(ell);
+
+      // hammered inner groove
+      var groove = document.createElementNS(SVGNS, "ellipse");
+      groove.setAttribute("cx", x); groove.setAttribute("cy", y);
+      groove.setAttribute("rx", ring.rx * 0.78); groove.setAttribute("ry", ring.ry * 0.78);
+      groove.setAttribute("transform", "rotate(" + deg + " " + x + " " + y + ")");
+      groove.setAttribute("fill", "none");
+      groove.setAttribute("stroke", "rgba(52,64,70,.28)");
+      groove.setAttribute("stroke-width", "1.2");
+      groove.setAttribute("pointer-events", "none");
+      g.appendChild(groove);
+
+      var t = document.createElementNS(SVGNS, "text");
+      t.setAttribute("x", x); t.setAttribute("y", y + ring.font * 0.36);
+      t.setAttribute("text-anchor", "middle");
+      t.setAttribute("font-size", ring.font);
+      t.textContent = pc.name;
+      var oct = document.createElementNS(SVGNS, "tspan");
+      oct.setAttribute("class", "oct");
+      oct.setAttribute("font-size", ring.font * 0.68);
+      oct.textContent = ring.octave;
+      t.appendChild(oct);
+      g.appendChild(t);
+      labelEls.push(t);
+
+      // C notes get a small teal marker as an orientation anchor
+      if (pc.name === "C"){
+        var dot = document.createElementNS(SVGNS, "circle");
+        var dr = ring.radius + ring.ry - 9;
+        dot.setAttribute("cx", CX + dr * Math.cos(ang));
+        dot.setAttribute("cy", CY + dr * Math.sin(ang));
+        dot.setAttribute("r", 3.4);
+        dot.setAttribute("fill", "#0e7c86");
+        dot.setAttribute("pointer-events", "none");
+        g.appendChild(dot);
+      }
+
+      notesG.appendChild(g);
+      var rec = {el:g, freq:freq, label:label, sol:pc.sol, x:x, y:y};
+      byKey[label.replace("♯","#").replace("♭","b")] = rec;
+
+      g.addEventListener("pointerdown", function(ev){
+        ev.preventDefault();
+        strike(rec, velocityFromEvent(ev, rec));
+      });
+      g.addEventListener("pointerenter", function(ev){
+        if (ev.buttons > 0) strike(rec, 0.75);
+      });
+      g.addEventListener("keydown", function(ev){
+        if (ev.key === "Enter" || ev.key === " "){
+          ev.preventDefault();
+          strike(rec, 0.9);
+        }
+      });
+    });
+  });
+
+  function velocityFromEvent(ev, rec){
+    // strikes near the centre of the note area ring louder
+    var svg = document.getElementById("pan");
+    var r = svg.getBoundingClientRect();
+    var px = (ev.clientX - r.left) / r.width * 600;
+    var py = (ev.clientY - r.top) / r.height * 600;
+    var d = Math.hypot(px - rec.x, py - rec.y);
+    return Math.max(0.45, Math.min(1, 1.05 - d / 90));
+  }
+
+  /* ---------- audio: synthesised steel pan voice ---------- */
+  var actx = null, master = null, wet = null, echoOn = true;
+
+  function ensureAudio(){
+    if (actx) { if (actx.state === "suspended") actx.resume(); return; }
+    var AC = window.AudioContext || window.webkitAudioContext;
+    actx = new AC();
+    var comp = actx.createDynamicsCompressor();
+    comp.threshold.value = -18; comp.ratio.value = 6;
+    comp.connect(actx.destination);
+    master = actx.createGain();
+    master.gain.value = document.getElementById("vol").value / 100 * 0.9;
+    master.connect(comp);
+    // generated impulse reverb
+    var len = Math.floor(actx.sampleRate * 1.9);
+    var ir = actx.createBuffer(2, len, actx.sampleRate);
+    for (var ch = 0; ch < 2; ch++){
+      var d = ir.getChannelData(ch);
+      for (var i = 0; i < len; i++){
+        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
+      }
+    }
+    var conv = actx.createConvolver();
+    conv.buffer = ir;
+    wet = actx.createGain();
+    wet.gain.value = echoOn ? 0.22 : 0;
+    wet.connect(conv); conv.connect(comp);
+  }
+
+  function playTone(freq, vel){
+    ensureAudio();
+    var t = actx.currentTime;
+    var dur = freq < 350 ? 3.6 : freq < 700 ? 3.0 : freq < 1100 ? 2.4 : 1.9;
+    var out = actx.createGain();
+    out.gain.value = 1;
+    out.connect(master); out.connect(wet);
+
+    // pan partials: fundamental, octave, fifth-above-octave, double octave...
+    var partials = [
+      {m:1,    g:1.00, d:1.00},
+      {m:2,    g:0.55, d:0.62},
+      {m:3,    g:0.26, d:0.40},
+      {m:4.01, g:0.13, d:0.26},
+      {m:5.43, g:0.05, d:0.14}
+    ];
+    var base = 0.34 * vel * Math.min(1, 520 / freq + 0.35);
+    partials.forEach(function(p){
+      var o = actx.createOscillator();
+      o.type = "sine";
+      o.frequency.value = freq * p.m;
+      var g = actx.createGain();
+      var peak = base * p.g;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(peak, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(Math.max(peak * 0.28, 0.0002), t + 0.14);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur * p.d);
+      o.connect(g); g.connect(out);
+      o.start(t); o.stop(t + dur * p.d + 0.05);
+    });
+    // slight detuned twin of the fundamental for the shimmering chorus
+    var o2 = actx.createOscillator();
+    o2.type = "sine";
+    o2.frequency.value = freq;
+    o2.detune.value = 4;
+    var g2 = actx.createGain();
+    g2.gain.setValueAtTime(0, t);
+    g2.gain.linearRampToValueAtTime(base * 0.4, t + 0.005);
+    g2.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.85);
+    o2.connect(g2); g2.connect(out);
+    o2.start(t); o2.stop(t + dur);
+
+    // mallet strike noise
+    var nlen = Math.floor(actx.sampleRate * 0.05);
+    var nbuf = actx.createBuffer(1, nlen, actx.sampleRate);
+    var nd = nbuf.getChannelData(0);
+    for (var i = 0; i < nlen; i++) nd[i] = (Math.random() * 2 - 1) * (1 - i / nlen);
+    var noise = actx.createBufferSource();
+    noise.buffer = nbuf;
+    var bp = actx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.value = Math.min(freq * 3, 6500);
+    bp.Q.value = 1.1;
+    var ng = actx.createGain();
+    ng.gain.value = 0.10 * vel;
+    noise.connect(bp); bp.connect(ng); ng.connect(out);
+    noise.start(t);
+  }
+
+  var nowName = document.getElementById("nowName");
+  var nowSol = document.getElementById("nowSol");
+  var nowFreq = document.getElementById("nowFreq");
+
+  function strike(rec, vel){
+    playTone(rec.freq, vel || 0.9);
+    nowName.textContent = rec.label;
+    nowSol.textContent = rec.sol;
+    nowFreq.textContent = Math.round(rec.freq) + " Hz";
+    rec.el.classList.add("hit");
+    setTimeout(function(){ rec.el.classList.remove("hit"); }, 180);
+    var c = document.createElementNS(SVGNS, "circle");
+    c.setAttribute("class", "ripple");
+    c.setAttribute("cx", rec.x); c.setAttribute("cy", rec.y); c.setAttribute("r", 8);
+    ripplesG.appendChild(c);
+    var start = performance.now();
+    (function anim(now){
+      var k = (now - start) / 520;
+      if (k >= 1){ c.remove(); return; }
+      c.setAttribute("r", 8 + k * 46);
+      c.setAttribute("opacity", String(0.85 * (1 - k)));
+      requestAnimationFrame(anim);
+    })(start);
+  }
+
+  /* ---------- controls ---------- */
+  var labelBtn = document.getElementById("labelBtn");
+  labelBtn.addEventListener("click", function(){
+    var on = labelBtn.getAttribute("aria-pressed") !== "true";
+    labelBtn.setAttribute("aria-pressed", String(on));
+    labelEls.forEach(function(t){ t.style.display = on ? "" : "none"; });
+  });
+
+  var echoBtn = document.getElementById("echoBtn");
+  echoBtn.addEventListener("click", function(){
+    echoOn = echoBtn.getAttribute("aria-pressed") !== "true";
+    echoBtn.setAttribute("aria-pressed", String(echoOn));
+    if (wet) wet.gain.value = echoOn ? 0.22 : 0;
+  });
+
+  document.getElementById("vol").addEventListener("input", function(ev){
+    if (master) master.gain.value = ev.target.value / 100 * 0.9;
+  });
+
+  /* ---------- demo: original calypso-flavoured phrase ---------- */
+  // [note, beats] at ~112bpm, eighth-note bounce with a low C anchor
+  var DEMO = [
+    ["C4",.5],["E5",.5],["G5",.5],["C6",1],["B5",.5],["G5",.5],
+    ["A5",.5],["G5",.5],["E5",1],["D5",.5],["E5",.5],
+    ["C4",.5],["E5",.5],["G5",.5],["A5",1],["G5",.5],["E5",.5],
+    ["D5",.5],["B4",.5],["C5",2],
+    ["F4",.5],["A5",.5],["C6",.5],["F6",1],["E6",.5],["C6",.5],
+    ["D6",.5],["B5",.5],["G5",1],["A5",.5],["B5",.5],
+    ["C6",1.5],["G5",.5],["E5",.5],["D5",.5],["C5",2]
+  ];
+  var demoBtn = document.getElementById("demoBtn");
+  var demoTimers = [], demoPlaying = false;
+
+  function stopDemo(){
+    demoTimers.forEach(clearTimeout);
+    demoTimers = [];
+    demoPlaying = false;
+    demoBtn.textContent = "▶ デモ演奏「島の風」";
+  }
+  demoBtn.addEventListener("click", function(){
+    if (demoPlaying){ stopDemo(); return; }
+    ensureAudio();
+    demoPlaying = true;
+    demoBtn.textContent = "■ 止める";
+    var beat = 60000 / 112, at = 60;
+    DEMO.forEach(function(step){
+      var rec = byKey[step[0]];
+      demoTimers.push(setTimeout(function(){ if (rec) strike(rec, 0.92); }, at));
+      at += step[1] * beat;
+    });
+    demoTimers.push(setTimeout(stopDemo, at + 400));
+  });
+})();
+</script>
+</body>
+</html>
